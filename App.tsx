@@ -1,130 +1,168 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
-
-import React from 'react';
-import type {PropsWithChildren} from 'react';
+import React, { useState } from 'react';
 import {
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  useColorScheme,
+  SafeAreaView,
   View,
+  Text,
+  TextInput,
+  Button,
+  FlatList,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
 } from 'react-native';
+import RNHTMLtoPDF from 'react-native-html-to-pdf';
+import OpenAnything from 'react-native-openanything';
 
-import {
-  Colors,
-  DebugInstructions,
-  Header,
-  LearnMoreLinks,
-  ReloadInstructions,
-} from 'react-native/Libraries/NewAppScreen';
+const App = () => {
+  const [item, setItem] = useState('');
+  const [quantity, setQuantity] = useState('1');
+  const [price, setPrice] = useState('0');
+  const [items, setItems] = useState([]);
 
-type SectionProps = PropsWithChildren<{
-  title: string;
-}>;
+  const addItem = () => {
+    if (!item || Number(quantity) <= 0 || Number(price) <= 0) {
+      Alert.alert('Error', 'Please enter valid item, quantity, and price.');
+      return;
+    }
 
-function Section({children, title}: SectionProps): React.JSX.Element {
-  const isDarkMode = useColorScheme() === 'dark';
-  return (
-    <View style={styles.sectionContainer}>
-      <Text
-        style={[
-          styles.sectionTitle,
-          {
-            color: isDarkMode ? Colors.white : Colors.black,
-          },
-        ]}>
-        {title}
-      </Text>
-      <Text
-        style={[
-          styles.sectionDescription,
-          {
-            color: isDarkMode ? Colors.light : Colors.dark,
-          },
-        ]}>
-        {children}
-      </Text>
-    </View>
-  );
-}
+    const newItem = {
+      id: Date.now().toString(),
+      name: item,
+      quantity: parseInt(quantity),
+      price: parseFloat(price),
+    };
 
-function App(): React.JSX.Element {
-  const isDarkMode = useColorScheme() === 'dark';
-
-  const backgroundStyle = {
-    backgroundColor: isDarkMode ? Colors.darker : Colors.lighter,
+    setItems([...items, newItem]);
+    setItem('');
+    setQuantity('1');
+    setPrice('0');
   };
 
-  /*
-   * To keep the template simple and small we're adding padding to prevent view
-   * from rendering under the System UI.
-   * For bigger apps the recommendation is to use `react-native-safe-area-context`:
-   * https://github.com/AppAndFlow/react-native-safe-area-context
-   *
-   * You can read more about it here:
-   * https://github.com/react-native-community/discussions-and-proposals/discussions/827
-   */
-  const safePadding = '5%';
+  const deleteItem = (id) => {
+    setItems(items.filter((i) => i.id !== id));
+  };
+
+  const totalAmount = items.reduce((sum, i) => sum + i.quantity * i.price, 0);
+
+  const generatePDF = async () => {
+    let htmlContent = `
+      <h1>Invoice</h1>
+      <ul>
+        ${items
+          .map(
+            (i) =>
+              `<li>${i.name} - Quantity: ${i.quantity}, Price: $${i.price}</li>`
+          )
+          .join('')}
+      </ul>
+      <h2>Total Amount: $${totalAmount.toFixed(2)}</h2>
+    `;
+
+    let options = {
+      html: htmlContent,
+      fileName: 'invoice',
+      directory: 'Documents',
+    };
+
+    try {
+      let file = await RNHTMLtoPDF.convert(options);
+      Alert.alert('PDF Generated', `Path: ${file.filePath}`);
+      // if (file?.filePath) {
+      //   OpenAnything.Pdf(file.filePath); // 👈 Immediately opens PDF
+      // }
+    } catch (error) {
+      Alert.alert('Error', 'Could not generate PDF');
+    }
+  };
 
   return (
-    <View style={backgroundStyle}>
-      <StatusBar
-        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor={backgroundStyle.backgroundColor}
+    <SafeAreaView style={styles.container}>
+      <Text style={styles.title}>Bill/Invoice Generator</Text>
+
+      <TextInput
+        style={styles.input}
+        placeholder="Item"
+        value={item}
+        onChangeText={setItem}
       />
-      <ScrollView
-        style={backgroundStyle}>
-        <View style={{paddingRight: safePadding}}>
-          <Header/>
-        </View>
-        <View
-          style={{
-            backgroundColor: isDarkMode ? Colors.black : Colors.white,
-            paddingHorizontal: safePadding,
-            paddingBottom: safePadding,
-          }}>
-          <Section title="Step One">
-            Edit <Text style={styles.highlight}>App.tsx</Text> to change this
-            screen and then come back to see your edits.
-          </Section>
-          <Section title="See Your Changes">
-            <ReloadInstructions />
-          </Section>
-          <Section title="Debug">
-            <DebugInstructions />
-          </Section>
-          <Section title="Learn More">
-            Read the docs to discover what to do next:
-          </Section>
-          <LearnMoreLinks />
-        </View>
-      </ScrollView>
-    </View>
+      <TextInput
+        style={styles.input}
+        placeholder="Quantity"
+        keyboardType="number-pad"
+        value={quantity}
+        onChangeText={setQuantity}
+      />
+      <TextInput
+        style={styles.input}
+        placeholder="Price"
+        keyboardType="decimal-pad"
+        value={price}
+        onChangeText={setPrice}
+      />
+      <Button title="Add Item" onPress={addItem} color="green" />
+
+      <Text style={styles.sectionTitle}>Item List</Text>
+      <FlatList
+        data={items}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => (
+          <View style={styles.listItem}>
+            <Text>
+              {item.name} | Quantity: {item.quantity} | Price: ${item.price}
+            </Text>
+            <TouchableOpacity onPress={() => deleteItem(item.id)}>
+              <Text style={styles.delete}>Delete</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      />
+
+      <Text style={styles.total}>Total Amount: ${totalAmount.toFixed(2)}</Text>
+
+      <Button title="Download PDF" onPress={generatePDF} color="green" />
+    </SafeAreaView>
   );
-}
+};
 
 const styles = StyleSheet.create({
-  sectionContainer: {
-    marginTop: 32,
-    paddingHorizontal: 24,
+  container: {
+    padding: 20,
+    flex: 1,
+    backgroundColor: '#f2f2f2',
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginBottom: 15,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#aaa',
+    padding: 10,
+    marginBottom: 10,
+    borderRadius: 6,
+    backgroundColor: '#fff',
   },
   sectionTitle: {
-    fontSize: 24,
-    fontWeight: '600',
-  },
-  sectionDescription: {
-    marginTop: 8,
     fontSize: 18,
-    fontWeight: '400',
+    marginVertical: 10,
+    fontWeight: 'bold',
   },
-  highlight: {
-    fontWeight: '700',
+  listItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderColor: '#ddd',
+  },
+  delete: {
+    color: 'red',
+  },
+  total: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginTop: 15,
+    marginBottom: 10,
   },
 });
 
